@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0ea5a4">
+<title>Chorale-jeux</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#f4f7fb; --ink:#1c2340; --muted:#667091; --card:#ffffff; --line:#e4e9f3;
+    --teal:#0ea5a4; --teal-d:#0b8786; --coral:#ff6b6b; --sun:#ffc233; --violet:#7c5cff;
+    --err:#dc2626; --ok:#16a34a; --r:22px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;color:var(--ink);display:flex;justify-content:center;
+       font-family:ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+       background:
+         radial-gradient(520px 320px at 100% -40px, rgba(124,92,255,.18), transparent 70%),
+         radial-gradient(460px 300px at -60px 8%, rgba(14,165,164,.20), transparent 70%),
+         radial-gradient(420px 280px at 90% 100%, rgba(255,194,51,.22), transparent 70%),
+         var(--bg)}
+  main{width:100%;max-width:480px;padding:26px 18px 64px}
+  .hero{text-align:center;margin-bottom:18px}
+  .logo{width:64px;height:64px;margin:0 auto 10px;border-radius:20px;display:grid;place-items:center;font-size:2rem;
+        background:linear-gradient(135deg,var(--teal),var(--violet));box-shadow:0 10px 24px rgba(14,165,164,.35);transform:rotate(-6deg)}
+  h1{font-size:1.9rem;margin:0 0 6px;letter-spacing:-.02em}
+  .sub{margin:0 auto;max-width:34ch;color:var(--muted);font-size:.98rem;line-height:1.4}
+  .how{list-style:none;display:flex;gap:8px;padding:0;margin:0 0 16px}
+  .how li{flex:1;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 6px;text-align:center;
+          font-size:.8rem;font-weight:700;color:var(--muted)}
+  .how b{display:grid;place-items:center;width:26px;height:26px;margin:0 auto 5px;border-radius:50%;color:#fff;font-size:.8rem}
+  .how li:nth-child(1) b{background:var(--teal)}
+  .how li:nth-child(2) b{background:var(--coral)}
+  .how li:nth-child(3) b{background:var(--violet)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:0 12px 34px rgba(28,35,64,.08)}
+  label{display:block;font-size:.9rem;font-weight:700;color:var(--ink);margin-bottom:14px}
+  input,textarea{width:100%;margin-top:6px;padding:13px 14px;border-radius:14px;border:2px solid var(--line);
+       background:#f9fbff;color:var(--ink);font:inherit;font-size:1rem;font-weight:400}
+  input:focus,textarea:focus{outline:none;border-color:var(--teal);background:#fff;box-shadow:0 0 0 4px rgba(14,165,164,.15)}
+  textarea{resize:vertical}
+  .btn{display:block;width:100%;padding:14px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--teal),#14b8a6);
+       color:#fff;font:inherit;font-weight:800;font-size:1.05rem;cursor:pointer;box-shadow:0 8px 20px rgba(14,165,164,.3)}
+  .btn:active{transform:translateY(1px);filter:brightness(.95)}
+  .btn:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+  .btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--line);box-shadow:none;font-weight:700;margin-top:10px}
+  .btn.small{width:auto;display:inline-block;padding:9px 16px;font-size:.9rem}
+  .btn.danger{background:linear-gradient(135deg,#ef4444,var(--coral));color:#fff;border:0;box-shadow:0 8px 20px rgba(239,68,68,.25)}
+  .tabs{display:flex;gap:6px;padding:5px;background:#eef2f9;border-radius:16px;margin-bottom:18px}
+  .tabs button{flex:1;padding:11px;border-radius:12px;border:0;background:transparent;color:var(--muted);
+       font:inherit;font-weight:800;cursor:pointer}
+  .tabs button.on{background:#fff;color:var(--teal-d);box-shadow:0 3px 10px rgba(28,35,64,.1)}
+  .msg{text-align:center;color:var(--muted);margin:14px 0}
+  #reg-note{background:#e6fbf7;color:var(--teal-d);border-radius:12px;padding:9px 12px;font-size:.88rem;font-weight:700;margin:0 0 16px}
+  h2{font-size:1.1rem;margin:0 0 10px}
+  [hidden]{display:none!important}
+
+  /* Espace personnel */
+  .banner{background:linear-gradient(135deg,var(--teal),var(--violet));color:#fff;border-radius:var(--r);
+          padding:20px;margin-bottom:14px;box-shadow:0 14px 34px rgba(124,92,255,.3)}
+  .banner h2{font-size:1.35rem;margin:0 0 14px}
+  .steps{list-style:none;display:flex;gap:8px;margin:0;padding:0}
+  .steps li{flex:1;text-align:center;font-size:.8rem;font-weight:800;padding:8px 4px;border-radius:12px;
+            background:rgba(255,255,255,.18);color:rgba(255,255,255,.85)}
+  .steps li.done{background:rgba(255,255,255,.95);color:var(--teal-d)}
+  .steps li.done::before{content:"✓ "}
+  .steps li.on{background:var(--sun);color:#3b2a00}
+
+  /* Choix de la carte */
+  .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0 8px}
+  .mini{aspect-ratio:3/4;border-radius:18px;border:0;font-size:1.9rem;cursor:pointer;color:#fff;padding:0;
+        box-shadow:0 10px 22px rgba(28,35,64,.18);transition:transform .25s,opacity .5s,box-shadow .25s}
+  .mini:nth-child(3n+1){background:linear-gradient(145deg,#14b8a6,#0ea5a4)}
+  .mini:nth-child(3n+2){background:linear-gradient(145deg,#ff8a8a,#ff6b6b)}
+  .mini:nth-child(3n){background:linear-gradient(145deg,#9b83ff,#7c5cff)}
+  .mini:not(:disabled):active{transform:scale(.94)}
+  .mini:disabled{cursor:not-allowed;opacity:.5}
+  .mini.chosen{opacity:1;transform:translateY(-14px) scale(1.08);box-shadow:0 0 0 4px rgba(255,194,51,.6),0 16px 30px rgba(28,35,64,.3)}
+  .mini.gone{opacity:0;transform:scale(.8)}
+
+  /* La carte tirée */
+  .scene{perspective:1000px;margin:20px auto 10px;width:100%;max-width:320px;height:300px}
+  .card{position:relative;width:100%;height:100%;transition:transform .9s cubic-bezier(.3,.8,.3,1);transform-style:preserve-3d}
+  .card.flipped{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;border-radius:24px;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center;
+        box-shadow:0 16px 40px rgba(28,35,64,.22)}
+  .front{background:linear-gradient(145deg,var(--teal),var(--violet));border:4px solid #fff;font-size:4rem}
+  .back{background:#fff;color:var(--ink);transform:rotateY(180deg);border:4px solid var(--sun);overflow:auto}
+  .back small{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:.72rem;font-weight:800}
+  .back .who{font-size:1.5rem;font-weight:800;margin:6px 0 12px;color:var(--teal-d)}
+  .back .int{font-size:1.02rem;line-height:1.45;white-space:pre-wrap}
+  .secret{font-size:.9rem;color:#92400e;background:#fff7e0;border-radius:14px;padding:10px 14px;
+          text-align:center;margin-top:12px;font-weight:700}
+
+  /* Administrateur */
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .t{font-weight:700}
+  .row .s{font-size:.85rem;color:var(--muted)}
+  .pill{display:inline-block;padding:4px 12px;border-radius:99px;font-size:.8rem;font-weight:800;color:#fff}
+  .pill.open{background:var(--ok)} .pill.closed{background:#94a3b8}
+  .gap{height:14px}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2340;color:#fff;
+         padding:12px 18px;border-radius:14px;max-width:90%;opacity:0;pointer-events:none;transition:opacity .25s;
+         z-index:9;text-align:center;font-weight:600}
+  #toast.show{opacity:1}
+  #toast.bad{background:var(--err)}
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="logo">🎵</div>
+    <h1>Chorale-jeux</h1>
+    <p class="sub">Tire une carte, découvre pour qui prier, et garde le secret.</p>
+  </header>
+
+  <!-- ============ CONNEXION / INSCRIPTION ============ -->
+  <section id="v-auth" hidden>
+    <ol class="how">
+      <li><b>1</b>Inscris-toi</li>
+      <li><b>2</b>Tire une carte</li>
+      <li><b>3</b>Prie en secret</li>
+    </ol>
+    <div class="panel">
+      <div class="tabs">
+        <button id="tab-reg" type="button" class="on">Inscription</button>
+        <button id="tab-log" type="button">Connexion</button>
+      </div>
+      <p class="msg" id="reg-note" hidden></p>
+      <form id="f-auth">
+        <label>Ton nom (prénom + nom)
+          <input id="name" required minlength="2" autocomplete="off" placeholder="Ex : Marie Ngono">
+        </label>
+        <label>Ton code secret (4 à 6 chiffres)
+          <input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required placeholder="••••">
+        </label>
+        <label id="l-int">Ton intention de prière
+          <textarea id="intention" rows="4" maxlength="2000" placeholder="Pour quoi veux-tu qu'on prie pour toi ?"></textarea>
+        </label>
+        <button class="btn" id="btn-auth" type="submit">Créer mon compte</button>
+      </form>
+      <p class="msg" id="hint-pin" style="font-size:.85rem;margin-bottom:0">Retiens bien ton nom et ton code : ils te serviront pour te reconnecter.</p>
+    </div>
+  </section>
+
+  <!-- ============ ESPACE PERSONNEL ============ -->
+  <section id="v-home" hidden>
+    <div class="banner">
+      <h2 id="who"></h2>
+      <ol class="steps" id="steps"><li>Inscrit</li><li>Tirage</li><li>Prière</li></ol>
+    </div>
+    <div class="panel">
+      <label>Mon intention de prière
+        <textarea id="my-int" rows="3" maxlength="2000"></textarea>
+      </label>
+      <button class="btn ghost small" id="btn-save" type="button" style="margin-top:0">Enregistrer</button>
+    </div>
+
+    <div class="pick" id="pick" hidden></div>
+
+    <div class="scene" id="result" hidden>
+      <div class="card" id="card">
+        <div class="face front">🎁</div>
+        <div class="face back">
+          <small>Tu pries pour</small>
+          <div class="who" id="c-name"></div>
+          <div class="int" id="c-int"></div>
+        </div>
+      </div>
+    </div>
+    <p class="msg" id="draw-msg"></p>
+    <p class="secret" id="secret" hidden>🤫 Garde cette information pour toi.</p>
+    <button class="btn ghost" id="btn-refresh" type="button">↻ Actualiser</button>
+    <button class="btn ghost" id="btn-logout" type="button">Me déconnecter</button>
+  </section>
+
+  <!-- ============ ADMINISTRATEUR (ajoute #admin à l'adresse) ============ -->
+  <section id="v-admin" hidden>
+    <div class="panel" id="a-login">
+      <h2>Espace administrateur</h2>
+      <form id="f-admin">
+        <label>Mot de passe administrateur
+          <input id="a-pw" type="password" required>
+        </label>
+        <button class="btn" type="submit">Entrer</button>
+      </form>
+    </div>
+
+    <div id="a-panel" hidden>
+      <div class="panel">
+        <div class="row">
+          <div><div class="t">Tirage</div><div class="s" id="a-count"></div></div>
+          <span class="pill" id="a-state"></span>
+        </div>
+        <div class="gap"></div>
+        <button class="btn" id="a-toggle" type="button"></button>
+        <button class="btn ghost" id="a-refresh" type="button">↻ Actualiser</button>
+      </div>
+      <div class="gap"></div>
+      <div class="panel">
+        <h2>Pas encore tiré</h2>
+        <div id="a-draws"></div>
+      </div>
+      <div class="gap"></div>
+      <div class="panel">
+        <h2>Inscrits</h2>
+        <div id="a-people"></div>
+      </div>
+      <div class="gap"></div>
+      <button class="btn danger" id="a-reset" type="button">Remettre tous les tirages à zéro</button>
+      <button class="btn ghost" id="a-out" type="button">Quitter l'espace admin</button>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+/* ======== À REMPLIR avec les infos de ton projet Supabase ======== */
+const SUPABASE_URL = "COLLE_ICI_TON_PROJECT_URL";
+const SUPABASE_KEY = "COLLE_ICI_TA_CLE_PUBLIQUE";
+/* ================================================================== */
+
+const CONFIGURED = SUPABASE_URL.startsWith("http");
+const sb = CONFIGURED ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+}) : null;
+const $ = id => document.getElementById(id);
+let creds = null, mode = "reg", apw = null, waitingDraw = false;
+
+try { creds = JSON.parse(localStorage.getItem("creds") || "null"); } catch (e) {}
+
+function show(id){ ["v-auth","v-home","v-admin"].forEach(v => $(v).hidden = (v !== id)); }
+let tt;
+function toast(msg, bad){
+  const t = $("toast"); t.textContent = msg; t.className = "show" + (bad ? " bad" : "");
+  clearTimeout(tt); tt = setTimeout(() => t.className = "", 3500);
+}
+async function rpc(fn, args){
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw new Error(error.message || "Erreur de connexion");
+  return data;
+}
+function el(tag, text, cls){
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+/* ---------- Date limite d'inscription ---------- */
+async function applyRegStatus(){
+  try {
+    const s = await rpc("reg_status", {});
+    if (!s) return;
+    const note = $("reg-note");
+    if (s.deadline){
+      const when = new Date(s.deadline).toLocaleString("fr-FR",
+        { timeZone: "Africa/Douala", dateStyle: "long", timeStyle: "short" });
+      note.textContent = s.open
+        ? "Inscriptions ouvertes jusqu'au " + when + "."
+        : "Les inscriptions sont closes depuis le " + when + ". Si tu es déjà inscrit(e), connecte-toi.";
+      note.hidden = false;
+    }
+    $("tab-reg").hidden = !s.open;
+    if (!s.open) setMode("log");
+  } catch (e) { /* si la base n'est pas encore mise à jour, on laisse le formulaire tel quel */ }
+}
+
+/* ---------- Connexion / inscription ---------- */
+function setMode(m){
+  mode = m;
+  $("tab-reg").classList.toggle("on", m === "reg");
+  $("tab-log").classList.toggle("on", m === "log");
+  $("l-int").hidden = (m === "log");
+  $("intention").required = (m === "reg");
+  $("btn-auth").textContent = m === "reg" ? "Créer mon compte" : "Me connecter";
+}
+$("tab-reg").onclick = () => setMode("reg");
+$("tab-log").onclick = () => setMode("log");
+
+$("f-auth").onsubmit = async e => {
+  e.preventDefault();
+  const name = $("name").value.trim(), pin = $("pin").value.trim();
+  $("btn-auth").disabled = true;
+  try {
+    const me = mode === "reg"
+      ? await rpc("register", { p_name: name, p_pin: pin, p_intention: $("intention").value.trim() })
+      : await rpc("me", { p_name: name, p_pin: pin });
+    creds = { name, pin };
+    localStorage.setItem("creds", JSON.stringify(creds));
+    renderHome(me);
+    if (mode === "reg") toast("Compte créé ✅");
+  } catch (err) { toast(err.message, true); }
+  finally { $("btn-auth").disabled = false; }
+};
+
+/* ---------- Espace personnel ---------- */
+function renderHome(me){
+  show("v-home");
+  waitingDraw = !me.draw_open && !me.drawn;
+  const st = $("steps").children;
+  st[0].className = "done";
+  st[1].className = me.drawn ? "done" : (me.draw_open ? "on" : "");
+  st[2].className = me.drawn ? "on" : "";
+  $("who").textContent = "Bonjour " + me.name.split(" ")[0] + " 🙏";
+  $("my-int").value = me.intention;
+  const card = $("card"), pick = $("pick");
+  if (me.drawn){
+    $("c-name").textContent = me.drawn.name;
+    $("c-int").textContent = me.drawn.intention;
+    pick.hidden = true; $("result").hidden = false;
+    $("secret").hidden = false;
+    $("draw-msg").textContent = "Voici la personne pour qui tu pries. Ne la révèle à personne !";
+    setTimeout(() => card.classList.add("flipped"), 250);
+  } else {
+    $("result").hidden = true; card.classList.remove("flipped");
+    $("secret").hidden = true;
+    buildPick(me.cards_left); pick.hidden = false;
+    [...pick.children].forEach(x => { x.disabled = !me.draw_open || me.cards_left === 0; x.classList.remove("gone", "chosen"); });
+    $("draw-msg").textContent = me.draw_open && me.cards_left === 0
+      ? "Il ne reste aucune carte disponible pour toi. Préviens l'administrateur."
+      : me.draw_open
+      ? "Choisis une carte parmi celles-ci. Tu n'as droit qu'à une seule."
+      : (me.draw_at
+          ? "Le tirage s'ouvrira automatiquement le " + new Date(me.draw_at).toLocaleString("fr-FR",
+              { timeZone: "Africa/Douala", dateStyle: "long", timeStyle: "short" }) + "."
+          : "Le tirage n'est pas encore ouvert. Reviens plus tard et actualise.");
+  }
+}
+async function refresh(){
+  try { renderHome(await rpc("me", { p_name: creds.name, p_pin: creds.pin })); }
+  catch (err) { toast(err.message, true); }
+}
+$("btn-refresh").onclick = refresh;
+// Tant que le tirage n'est pas ouvert, la page se met à jour toute seule
+setInterval(() => { if (creds && waitingDraw && !document.hidden) refresh(); }, 20000);
+$("btn-save").onclick = async () => {
+  try {
+    await rpc("update_intention", { p_name: creds.name, p_pin: creds.pin, p_intention: $("my-int").value.trim() });
+    toast("Intention enregistrée ✅");
+  } catch (err) { toast(err.message, true); }
+};
+function buildPick(n){
+  const box = $("pick");
+  n = 9;  // toujours 9 cartes face cachée
+  if (box.childElementCount === n) return;
+  box.replaceChildren();
+  for (let i = 0; i < n; i++){
+    const c = el("button", "✨", "mini");
+    c.type = "button";
+    c.setAttribute("aria-label", "Carte " + (i + 1));
+    c.onclick = () => pickCard(c);
+    box.append(c);
+  }
+}
+async function pickCard(c){
+  if (!confirm("Tu n'as droit qu'à une seule carte. Choisir celle-ci ?")) return;
+  const all = [...$("pick").children];
+  all.forEach(x => { x.disabled = true; if (x !== c) x.classList.add("gone"); });
+  c.classList.add("chosen");
+  try {
+    const [res] = await Promise.all([
+      rpc("draw_card", { p_name: creds.name, p_pin: creds.pin }),
+      new Promise(r => setTimeout(r, 800))
+    ]);
+    renderHome(res);
+  } catch (err) {
+    toast(err.message, true);
+    all.forEach(x => { x.disabled = false; x.classList.remove("gone", "chosen"); });
+  }
+};
+$("btn-logout").onclick = () => {
+  localStorage.removeItem("creds"); creds = null;
+  $("f-auth").reset(); setMode("log"); show("v-auth");
+};
+
+/* ---------- Administrateur ---------- */
+async function loadAdmin(){
+  const d = await rpc("admin_overview", { p_pw: apw });
+  $("a-login").hidden = true; $("a-panel").hidden = false;
+  $("a-state").textContent = d.draw_open ? "OUVERT" : "FERMÉ";
+  $("a-state").className = "pill " + (d.draw_open ? "open" : "closed");
+  $("a-count").textContent = d.participants.length + " inscrit(s) · " + (d.drawn_count || 0) + " carte(s) tirée(s)";
+  $("a-toggle").textContent = d.draw_open ? "Fermer le tirage" : "Ouvrir le tirage";
+  $("a-toggle").onclick = async () => {
+    try { await rpc("admin_set_open", { p_pw: apw, p_open: !d.draw_open }); loadAdmin(); }
+    catch (err) { toast(err.message, true); }
+  };
+  const dr = $("a-draws"); dr.replaceChildren();
+  const pend = d.pending || [];
+  if (!pend.length) dr.append(el("div", "Tout le monde a tiré sa carte ✅", "s"));
+  pend.forEach(n => { const r = el("div", undefined, "row"); r.append(el("div", n, "t")); dr.append(r); });
+  const pe = $("a-people"); pe.replaceChildren();
+  d.participants.forEach(p => {
+    const r = el("div", undefined, "row"), c = el("div");
+    c.append(el("div", p.name, "t"), el("div", p.intention, "s"));
+    const b = el("button", "Supprimer", "btn danger small");
+    b.type = "button";
+    b.onclick = async () => {
+      if (!confirm("Supprimer " + p.name + " ?")) return;
+      try { await rpc("admin_delete_participant", { p_pw: apw, p_name: p.name }); loadAdmin(); }
+      catch (err) { toast(err.message, true); }
+    };
+    r.append(c, b); pe.append(r);
+  });
+}
+$("f-admin").onsubmit = async e => {
+  e.preventDefault(); apw = $("a-pw").value;
+  try { await loadAdmin(); sessionStorage.setItem("apw", apw); }
+  catch (err) { apw = null; toast(err.message, true); }
+};
+$("a-refresh").onclick = () => loadAdmin().catch(err => toast(err.message, true));
+$("a-reset").onclick = async () => {
+  if (!confirm("Effacer TOUS les tirages ? Les inscrits seront conservés.")) return;
+  try { await rpc("admin_reset_draws", { p_pw: apw }); toast("Tirages remis à zéro"); loadAdmin(); }
+  catch (err) { toast(err.message, true); }
+};
+$("a-out").onclick = () => {
+  sessionStorage.removeItem("apw"); apw = null;
+  location.hash = ""; $("a-panel").hidden = true; $("a-login").hidden = false; route();
+};
+
+/* ---------- Démarrage ---------- */
+async function route(){
+  if (location.hash === "#admin"){
+    show("v-admin");
+    const saved = sessionStorage.getItem("apw");
+    if (saved){ apw = saved; try { await loadAdmin(); } catch (e) { apw = null; } }
+    return;
+  }
+  if (creds){
+    try { renderHome(await rpc("me", { p_name: creds.name, p_pin: creds.pin })); return; }
+    catch (err) { localStorage.removeItem("creds"); creds = null; }
+  }
+  setMode("reg"); show("v-auth"); applyRegStatus();
+}
+window.addEventListener("hashchange", route);
+if (!CONFIGURED) { setMode("reg"); show("v-auth"); toast("Il manque l'URL et la clé Supabase dans index.html", true); }
+else route();
+</script>
+</body>
+</html>
